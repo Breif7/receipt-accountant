@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { extractReceipt } from "@/lib/claude";
+import { confidentGuess, train } from "@/lib/merchant-classifier";
 
 // Accepts a multipart upload, stores the image in Supabase Storage, extracts it with Claude,
 // and saves a pending receipt row the user confirms on the next screen.
@@ -29,6 +30,27 @@ export async function POST(req: NextRequest) {
     extraction = await extractReceipt(buffer.toString("base64"), file.type);
   } catch (e: any) {
     extraction = null;
+  }
+
+  // Your own confirmed history beats Claude's generic guess when it is confident (see lib/merchant-classifier.ts).
+  if (extraction?.merchant) {
+    const { data: past } = await supabase
+      .from("transactions")
+      .select("merchant, categories(name)")
+      .eq("user_id", user.id)
+      .eq("type", "expense")
+      .not("merchant", "is", null)
+      .not("category_id", "is", null)
+      .order("date", { ascending: false })
+      .limit(2000);
+    const examples = (past ?? [])
+      .map((t: any) => ({ merchant: t.merchant as string, category: t.categories?.name as string }))
+      .filter((e) => e.merchant && e.category);
+    const guess = confidentGuess(train(examples), extraction.merchant);
+    if (guess && guess.category !== extraction.category) {
+      extraction = { ...extraction, claude_category: extraction.category, category: guess.category,
+                     category_source: "history" };
+    }
   }
 
   const { data: receipt, error: insertError } = await supabase

@@ -33,10 +33,34 @@ Next.js 15 (App Router, TypeScript) · Tailwind · Supabase (Auth, Postgres, Sto
    ```
    Open http://localhost:3000, sign in with a magic link, and upload a receipt photo.
 
+## Environment variables
+
+| Variable | Where it runs | Used by | Secret |
+| --- | --- | --- | --- |
+| `ANTHROPIC_API_KEY` | server | `lib/claude.ts` (receipt extraction, monthly report) | yes |
+| `NEXT_PUBLIC_SUPABASE_URL` | browser + server | `lib/supabase/*` | no |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | browser + server | `lib/supabase/*` (row-level security limits it to the signed-in user) | no |
+| `SUPABASE_SERVICE_ROLE_KEY` | server, cron only | `app/api/cron/monthly-report` | yes, bypasses RLS: never expose to the browser |
+| `CRON_SECRET` | server | `app/api/cron/monthly-report` (bearer check) | yes |
+
+Template: [.env.example](.env.example). Local values go in `.env.local` (gitignored); production values in Vercel. For a test or preview environment, use a separate Supabase project and Anthropic key, never the production ones.
+
+## Tests
+
+```bash
+npm test
+```
+
+`node --test` (Node 23.6+ runs TypeScript directly) on `tests/`. The tests use synthetic data and touch no network, database or environment variable, so they need no `.env.local`.
+
+## Category from your own history (Maestría IA)
+
+Claude guesses a category from the image with generic knowledge. [`lib/merchant-classifier.ts`](lib/merchant-classifier.ts) adds a multinomial Naive Bayes over character trigrams of the merchant name, trained per user on their own confirmed expense transactions. In `app/api/receipts/extract/route.ts`, when it is confident (probability ≥ 0.8 and 3+ past examples of that category) and disagrees with Claude, its category wins; Claude's guess stays in `raw_extraction.claude_category` and `category_source` is `"history"`. The review screen still lets you change it. `looAccuracy()` measures leave-one-out accuracy against the majority baseline.
+
 ## Deploy
 Push to GitHub (already done) → import into Vercel → set the same environment variables there → Vercel picks up `vercel.json`'s monthly cron automatically.
 
 ## Known issues / not verified
 - Built without a working Node.js install, so `npm install`/`npm run dev`/`npm run build` have **not been run** — there may be small type or import errors to fix on first build.
-- No automated tests yet.
+- Unit tests cover only the category classifier (`npm test`); the API routes and pages have none.
 - Claude's receipt extraction can fail on blurry/handwritten receipts; the review screen lets you fill in blanks manually, but accuracy on real receipts is unverified.
