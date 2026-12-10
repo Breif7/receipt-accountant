@@ -113,6 +113,11 @@ export default function ReceiptReview({
           ))}
         </select>
       </Field>
+      {extraction.category_source === "history" && !confirmed && (
+        <p className="text-xs text-gray-400 -mt-2">
+          Picked from your past receipts at similar merchants (Claude suggested {extraction.claude_category}).
+        </p>
+      )}
 
       {extraction.items?.length > 0 && (
         <div>
