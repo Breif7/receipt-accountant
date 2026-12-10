@@ -5,15 +5,20 @@ import { useState } from "react";
 export default function BudgetInput({ categoryId, initial }: { categoryId: string; initial: number | null }) {
   const [value, setValue] = useState(initial?.toString() ?? "");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(false);
 
   async function save() {
     setSaving(true);
+    setError(false);
     try {
-      await fetch(`/api/categories/${categoryId}`, {
+      const res = await fetch(`/api/categories/${categoryId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ monthly_budget: value ? parseFloat(value) : null }),
       });
+      setError(!res.ok);
+    } catch {
+      setError(true);
     } finally {
       setSaving(false);
     }
@@ -30,7 +35,9 @@ export default function BudgetInput({ categoryId, initial }: { categoryId: strin
         onBlur={save}
         className="input w-24 text-right"
         disabled={saving}
+        aria-invalid={error}
       />
+      {error && <span className="text-xs text-expense">Not saved</span>}
     </div>
   );
 }
