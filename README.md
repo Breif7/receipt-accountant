@@ -4,7 +4,7 @@ Your own personal AI accountant: snap a photo of a receipt, Claude reads it and 
 
 ![Concept](docs/concept.jpeg)
 
-**Status:** MVP implemented, not yet run (no Node.js on the machine that built it — see Known issues). See [PLAN.md](PLAN.md) for the full feature list, data model and milestones.
+**Status:** MVP implemented; `npm run build`, `npx tsc --noEmit` and `npm test` pass. Not yet tried end to end against a live Supabase project (see Known issues). See [PLAN.md](PLAN.md) for the full feature list, data model and milestones.
 
 ## Stack
 Next.js 15 (App Router, TypeScript) · Tailwind · Supabase (Auth, Postgres, Storage) · Claude API (`claude-sonnet-5-5`) · Recharts · Vercel + Vercel Cron.
@@ -51,7 +51,11 @@ Template: [.env.example](.env.example). Local values go in `.env.local` (gitigno
 npm test
 ```
 
-`node --test` (Node 23.6+ runs TypeScript directly) on `tests/`. The tests use synthetic data and touch no network, database or environment variable, so they need no `.env.local`.
+`node --test` (Node 23.6+ runs TypeScript directly) on `tests/`: the category classifier, upload and request validation (`lib/validate.ts`) and month maths (`lib/stats.ts`). The tests use synthetic data and touch no network, database or environment variable, so they need no `.env.local`. Type-check with `npx tsc --noEmit`.
+
+## Input checks
+
+Uploads must be a JPEG, PNG, WebP or GIF (decided from the file's bytes, not its name) of at most 4 MB, under Vercel's 4.5 MB request limit. Images are stored under a random name in the user's own folder. Claude's reply is parsed defensively: a field it can't read comes back blank for the user to fill in on the review screen. API routes reject bad dates, negative or non-numeric amounts and unknown currency codes with a 400, and a receipt can be confirmed only once.
 
 ## Category from your own history (Maestría IA)
 
@@ -61,6 +65,7 @@ Claude guesses a category from the image with generic knowledge. [`lib/merchant-
 Push to GitHub (already done) → import into Vercel → set the same environment variables there → Vercel picks up `vercel.json`'s monthly cron automatically.
 
 ## Known issues / not verified
-- Built without a working Node.js install, so `npm install`/`npm run dev`/`npm run build` have **not been run** — there may be small type or import errors to fix on first build.
-- Unit tests cover only the category classifier (`npm test`); the API routes and pages have none.
+- Not yet run against a live Supabase project and Anthropic key, so the full upload → review → dashboard flow is unverified.
+- Unit tests cover the pure logic in `lib/`; the API routes and pages have none.
+- `npm run lint` needs ESLint, which is not installed yet (`next lint` offers to set it up on first run).
 - Claude's receipt extraction can fail on blurry/handwritten receipts; the review screen lets you fill in blanks manually, but accuracy on real receipts is unverified.
