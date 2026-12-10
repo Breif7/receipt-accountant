@@ -5,8 +5,9 @@ import { generateReport } from "@/lib/reports";
 // Vercel Cron hits this on the 1st of each month (see vercel.json) to build last month's
 // report for every user. Protected by CRON_SECRET so it can't be triggered publicly.
 export async function GET(req: NextRequest) {
-  const auth = req.headers.get("authorization");
-  if (auth !== `Bearer ${process.env.CRON_SECRET}`) {
+  const secret = process.env.CRON_SECRET;
+  // Without the env var the expected header would be "Bearer undefined", which anyone could send.
+  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
