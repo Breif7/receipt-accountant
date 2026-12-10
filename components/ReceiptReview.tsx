@@ -16,7 +16,7 @@ export default function ReceiptReview({
   const extraction = receipt.raw_extraction ?? {};
   const router = useRouter();
   const [merchant, setMerchant] = useState(extraction.merchant ?? "");
-  const [date, setDate] = useState(extraction.date ?? new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(extraction.date || new Date().toISOString().slice(0, 10));
   const [total, setTotal] = useState(String(extraction.total ?? ""));
   const [currency, setCurrency] = useState(extraction.currency ?? "USD");
   const [categoryId, setCategoryId] = useState(

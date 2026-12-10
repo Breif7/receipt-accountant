@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { IMAGE_TYPES, MAX_UPLOAD_BYTES } from "@/lib/validate";
 
 export default function ReceiptUploader() {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -12,6 +13,11 @@ export default function ReceiptUploader() {
   async function onChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setError("Receipt photos must be 4 MB or smaller");
+      if (inputRef.current) inputRef.current.value = "";
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -40,7 +46,7 @@ export default function ReceiptUploader() {
         <input
           ref={inputRef}
           type="file"
-          accept="image/*"
+          accept={IMAGE_TYPES.join(",")}
           capture="environment"
           className="hidden"
           onChange={onChange}
