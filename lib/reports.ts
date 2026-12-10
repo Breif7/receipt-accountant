@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { SupabaseClient } from "@supabase/supabase-js";
+import { monthBounds } from "@/lib/stats";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
@@ -13,10 +14,7 @@ export async function generateReport(supabase: SupabaseClient, userId: string, m
     .maybeSingle();
   if (existing) return existing;
 
-  const monthDate = new Date(month);
-  const nextMonth = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 1).toISOString().slice(0, 10);
-  const prevMonthDate = new Date(monthDate.getFullYear(), monthDate.getMonth() - 1, 1);
-  const prevMonth = prevMonthDate.toISOString().slice(0, 10);
+  const { end: nextMonth, prev: prevMonth } = monthBounds(month);
 
   const [{ data: tx }, { data: prevTx }] = await Promise.all([
     supabase
@@ -67,7 +65,7 @@ Keep it under 250 words. Then on a new line write ONLY a JSON array of the 3 tip
 
   const text = message.content.find((b) => b.type === "text")?.text ?? "";
   const tipsMatch = text.match(/TIPS_JSON:\s*(\[[\s\S]*\])/);
-  const tips = tipsMatch ? JSON.parse(tipsMatch[1]) : [];
+  const tips = parseTips(tipsMatch?.[1]);
   const content_md = text.replace(/TIPS_JSON:[\s\S]*/, "").trim();
 
   const { data: report, error } = await supabase
@@ -77,4 +75,14 @@ Keep it under 250 words. Then on a new line write ONLY a JSON array of the 3 tip
     .single();
   if (error) throw error;
   return report;
+}
+
+// The tips line is model output: a malformed one costs the tips, not the whole report.
+function parseTips(json: string | undefined): string[] {
+  try {
+    const tips = JSON.parse(json ?? "[]");
+    return Array.isArray(tips) ? tips.filter((t) => typeof t === "string") : [];
+  } catch {
+    return [];
+  }
 }

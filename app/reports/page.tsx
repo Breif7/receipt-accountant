@@ -1,14 +1,12 @@
 import { createClient } from "@/lib/supabase/server";
 import GenerateReportButton from "@/components/GenerateReportButton";
+import { lastMonthRange } from "@/lib/stats";
 
 export default async function ReportsPage() {
   const supabase = await createClient();
   const { data: reports } = await supabase.from("reports").select("*").order("month", { ascending: false });
 
-  const lastMonth = new Date();
-  lastMonth.setDate(1);
-  lastMonth.setMonth(lastMonth.getMonth() - 1);
-  const lastMonthIso = lastMonth.toISOString().slice(0, 10);
+  const lastMonthIso = lastMonthRange().start;
   const hasLastMonth = reports?.some((r) => r.month === lastMonthIso);
 
   return (
@@ -22,7 +20,7 @@ export default async function ReportsPage() {
         {(reports ?? []).map((r) => (
           <div key={r.id} className="card">
             <h2 className="font-semibold mb-2">
-              {new Date(r.month).toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+              {new Date(r.month).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}
             </h2>
             <div className="text-sm text-gray-300 whitespace-pre-wrap">{r.content_md}</div>
           </div>

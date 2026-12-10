@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { generateReport } from "@/lib/reports";
+import { lastMonthRange } from "@/lib/stats";
 
 // Vercel Cron hits this on the 1st of each month (see vercel.json) to build last month's
 // report for every user. Protected by CRON_SECRET so it can't be triggered publicly.
@@ -16,8 +17,7 @@ export async function GET(req: NextRequest) {
     process.env.SUPABASE_SERVICE_ROLE_KEY!
   );
 
-  const now = new Date();
-  const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString().slice(0, 10);
+  const lastMonth = lastMonthRange().start;
 
   const { data: users } = await supabase.from("transactions").select("user_id").gte("date", lastMonth);
   const userIds = [...new Set((users ?? []).map((u) => u.user_id))];
